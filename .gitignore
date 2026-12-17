@@ -1,0 +1,26 @@
+# Secrets - NEVER commit
+.env
+**/.env
+*.env
+
+# Gradle / Java build outputs
+build/
+bin/
+.gradle/
+**/build/
+**/bin/
+**/.gradle/
+
+# Node / Vite outputs
+node_modules/
+dist/
+**/node_modules/
+**/dist/
+
+# Logs & IDE
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

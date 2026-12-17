@@ -1,0 +1,43 @@
+diff --git a/backend/src/main/java/com/pawcare/service/StayService.java b/backend/src/main/java/com/pawcare/service/StayService.java
+index 4a1b2c3..9f8e7d6 100644
+--- a/backend/src/main/java/com/pawcare/service/StayService.java
++++ b/backend/src/main/java/com/pawcare/service/StayService.java
+@@ -86,10 +86,7 @@ public class StayService {
+   public Stay cancelStay(Long stayId) {
+     Stay stay = stayRepository.findById(stayId)
+         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
+-    if (stay.getStatus() != StayStatus.BOOKED) {
+-      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled");
+-    }
+     stay.setStatus(StayStatus.CANCELLED);
+     return stayRepository.save(stay);
+   }
++
++  public RescheduleResponse rescheduleStay(Long stayId, String rawNewDate) {
++    LocalDate newDate = parseStrictDate(rawNewDate, "newDate");
++    Stay stay = stayRepository.findById(stayId)
++        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Stay not found"));
++    if (stay.getStatus() != StayStatus.BOOKED) {
++      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be rescheduled");
++    }
++    if (stay.getRescheduleCount() >= 2) {
++      throw new ApiException(HttpStatus.CONFLICT, "Maximum reschedule limit reached");
++    }
++
++    long usedCapacity = stayRepository.countByCheckInDateAndStatus(newDate, StayStatus.BOOKED);
++    if (usedCapacity >= MAX_CAPACITY_PER_TYPE) {
++      throw new ApiException(HttpStatus.CONFLICT, "New date is at full capacity");
++    }
++
++    long daysBefore = ChronoUnit.DAYS.between(stay.getCheckInDate(), newDate);
++    int fee = 0;
++    if (daysBefore == 0) fee = (int) Math.round(stay.getTotalPrice() * 0.30);
++    else if (daysBefore >= 1 && daysBefore <= 2) fee = (int) Math.round(stay.getTotalPrice() * 0.15);
++
++    stay.setCheckInDate(newDate);
++    stay.setRescheduleCount(stay.getRescheduleCount() + 1);
++    stay.setTotalFee(stay.getTotalFee() + fee);
++    stayRepository.save(stay);
++    return new RescheduleResponse(stay, fee, List.of());
++  }
+ }
