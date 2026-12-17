@@ -1,9 +1,9 @@
 # PHIẾU NỘP BÀI – HACKATHON 01 (150 PHÚT)
 
 - **Mã đề:** 01
-- **Họ và tên:** Đoàn Trung Nguyên
+- **Họ và tên:** Vũ Thu Trang
 - **Lớp:** HN-KS24-CNTT4
-- **Link repository GitHub:** https://github.com/nguyenbabie1/hackathon-01.git
+- **Link repository GitHub:** https://github.com/ChloeAmelinda/hackathon-AIDD-demo.git
 - **Hệ điều hành:** Windows
 - **Phiên bản Java, Gradle, Node:** Java OpenJDK 17.0.20 (Temurin) | Gradle 8.14.3 | Node.js v22.18.0 (npm 11.5.2) | MySQL 8.0
 
@@ -13,16 +13,16 @@
 Liệt kê đường dẫn các tệp quy ước, phân tích/đặc tả và kế hoạch bạn đã tạo trong repository:
 
 ```text
-Quy trình AI-Driven áp dụng: Think First -> Plan First -> Approve -> Execute -> Independent Review & Real Verification.
-1. Quy ước dự án (Project Conventions & Guardrails):
-   - AGENTS.md: Quy định cụ thể, kiểm chứng được (cấm tuyệt đối mở/in/commit .env, giữ nguyên sample-agent.diff, đặt tên tiếng Anh, dùng SystemDateProvider với PAWCARE_TODAY=2026-12-20, parse ngày bằng ResolverStyle.STRICT, chuẩn lỗi JSON {"error":"..."}, chặn float-to-int, giao dịch @Transactional + khoá đồng thời, kỷ luật Git & kiểm chứng chạy thật).
-2. Tài liệu phân tích, đặc tả yêu cầu & trường hợp biên:
-   - docs/spec.md: Đặc tả đầy đủ Vấn đề 1–3, mở rộng schema MySQL (stays + reschedule_logs, tương thích 2 chiều với init.sql gốc), API Contract chi tiết, ma trận Edge Cases đầy đủ và mục Out-of-Scope (phạm vi không làm).
-3. Kế hoạch triển khai & kiểm chứng theo mốc:
-   - docs/plan.md: Chia 6 Milestone (M0 -> M5) theo thứ tự phụ thuộc kèm lệnh kiểm chứng và tiêu chí nghiệm thu rõ ràng cho từng bước.
-4. Kiểm thử tự động & rà soát độc lập:
-   - 92/92 test JUnit 5 + Mockito + @WebMvcTest (MockMvc) PASS qua `gradle test --rerun-tasks`.
-   - Rà soát bảo mật OWASP / đồng thời độc lập (khắc phục khoá đồng thời công suất, GlobalExceptionHandler 404/405/415 + logging, escape wildcard LIKE).
+Quy trình AI-Driven áp dụng: Phân tích & chốt đặc tả -> Lập kế hoạch theo giai đoạn -> Triển khai từng phần -> Rà soát độc lập & kiểm chứng chạy thực tế.
+1. Quy ước & rào chắn kỹ thuật cho AI (AI Guardrails & Rules):
+   - AGENTS.md: Thiết lập các ràng buộc bắt buộc và kiểm chứng được (tuyệt đối không đọc/in/commit .env, giữ nguyên sample-agent.diff, đặt tên tiếng Anh thống nhất, dùng SystemDateProvider với mốc cố định PAWCARE_TODAY=2026-12-20, parse ngày chặt chẽ bằng ResolverStyle.STRICT, chuẩn hoá lỗi JSON {"error":"..."}, chặn ép kiểu số thực sang nguyên, áp dụng @Transactional + khoá PESSIMISTIC_WRITE, kỷ luật Git & bằng chứng chạy thật).
+2. Tài liệu đặc tả nghiệp vụ, API Contract & trường hợp biên:
+   - docs/spec.md: Mô tả đầy đủ Vấn đề 1–3, thiết kế mở rộng schema MySQL (bảng stays + reschedule_logs tương thích ngược với init.sql gốc), chi tiết từng endpoint/status code, bảng ma trận 19 ca biên và danh sách phạm vi loại trừ (Out of Scope).
+3. Kế hoạch triển khai & tiêu chí nghiệm thu theo giai đoạn:
+   - docs/plan.md: Chia lộ trình 6 giai đoạn (Phase 0 -> Phase 5) theo thứ tự phụ thuộc từ baseline, database, backend, frontend đến kiểm thử/rà soát bảo mật và hoàn thiện nộp bài, kèm cổng nghiệm thu cụ thể.
+4. Kiểm thử tự động & rà soát bảo mật độc lập:
+   - 92/92 test JUnit 5 + Mockito + @WebMvcTest (MockMvc) đạt qua `gradle test --rerun-tasks`.
+   - Rà soát độc lập về bảo mật & đồng thời (khoá PESSIMISTIC_WRITE chống vượt sức chứa, chuẩn hoá GlobalExceptionHandler cho 404/405/415, escape ký tự wildcard trong truy vấn LIKE).
 ```
 
 ---
@@ -185,9 +185,9 @@ Dán đầu vào và kết quả chạy thực tế (hoàn tất đơn #2 có PA
 
 | STT | Vị trí / Đoạn mã lỗi | Hậu quả khi chạy thực tế | Cách sửa đúng |
 |---|---|---|---|
-| 1 | `StayService.java` — hàm `cancelStay`, **dòng 9–11** trong `sample-agent.diff`: Agent đã **xoá bỏ** kiểm tra trạng thái `- if (stay.getStatus() != StayStatus.BOOKED) { throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled"); }` | Gây regression nghiêm trọng: đơn đã `COMPLETED` (VD: #5 `Max` đã thanh toán) hoặc đã `CANCELLED` (VD: #4 `Kiki`) vẫn bị chuyển thành `CANCELLED` và trả về `200 OK` thay vì `409 Conflict`. Làm sai lệch số liệu doanh thu báo cáo ngày và phá vỡ vòng đời trạng thái đơn. | Khôi phục kiểm tra `if (stay.getStatus() != StayStatus.BOOKED)` và ném `ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled")` trước khi gọi `stay.setStatus(StayStatus.CANCELLED)`. |
-| 2 | `StayService.java` — hàm `rescheduleStay`, **dòng 27–30** trong `sample-agent.diff`: `long usedCapacity = stayRepository.countByCheckInDateAndStatus(newDate, StayStatus.BOOKED);` | Đếm gộp sức chứa của cả `SMALL` và `LARGE` thay vì tách riêng từng loại chuồng. Khi ngày `2026-12-26` có 4 đơn `SMALL` (đầy `4/4`) nhưng `LARGE` còn trống `0/4`, đơn `LARGE` (như #3 `Lucky`) bị chặn oan `409`; hoặc một ngày mới có `2 SMALL + 2 LARGE` đã bị báo đầy cho cả hai loại. | Đếm sức chứa tách riêng theo đúng loại chuồng của đơn đang đổi: `stayRepository.countByCheckInDateAndKennelTypeAndStatus(newDate, stay.getKennelType(), StayStatus.BOOKED)`. |
-| 3 | `StayService.java` — hàm `rescheduleStay`, **dòng 32–35** trong `sample-agent.diff`: `long daysBefore = ChronoUnit.DAYS.between(stay.getCheckInDate(), newDate);` *(và không chặn `daysBefore < 0`)* | Tính sai hoàn toàn mốc tính phí đổi lịch vì đo khoảng cách từ ngày nhận cũ sang ngày mới thay vì từ `TODAY` (`PAWCARE_TODAY`) đến ngày nhận cũ. Ví dụ: đơn #3 `Lucky` (check-in `2026-12-20` = TODAY, đáng lẽ phạt **30% = 150.000đ**) dời sang `2026-12-25` lại bị tính `daysBefore = 5` → **miễn phí 0đ (thất thoát doanh thu)**; ngược lại #1 `Milo` (`2026-12-25`, cách TODAY 5 ngày, đáng lẽ **0đ**) dời sang `2026-12-26` bị tính `daysBefore = 1` → **phạt oan 15% = 60.000đ**. Ngoài ra đơn quá ngày nhận (`checkInDate < TODAY`) cũng không bị chặn `409`. *(Ghi chú bổ sung: dòng 17–37 cũng thiếu validate `newDate < TODAY` và `newDate.equals(oldDate)` → `400`, và dòng 40–41 không lưu lịch sử vào `reschedule_logs` mà trả cứng `List.of()`.)* | Lấy mốc `LocalDate today = systemDateProvider.getToday();` và tính `long daysBefore = ChronoUnit.DAYS.between(today, stay.getCheckInDate());`. Nếu `daysBefore < 0` thì ném `409 Conflict`. Bổ sung kiểm tra `newDate.isBefore(today)` / `newDate.equals(oldDate)` → `400`, tính phí theo `daysBefore` (`0` → 30%, `1–2` → 15%, `>= 3` → 0%), chạy trong `@Transactional`, lưu `RescheduleLog` xuống MySQL và trả danh sách lịch sử thật từ `rescheduleLogRepository`. |
+| 1 | `StayService.java` — phương thức `cancelStay` (**dòng 9–11** trong `sample-agent.diff`): Agent đã **xoá mất** chốt kiểm tra trạng thái `- if (stay.getStatus() != StayStatus.BOOKED) { throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled"); }`. | Gây lỗi hồi quy (regression) nghiêm trọng: các đơn đã `COMPLETED` (như đơn #5 `Max` đã thanh toán) hoặc đã `CANCELLED` (như đơn #4 `Kiki`) vẫn bị ghi đè sang `CANCELLED` và trả về `200 OK` thay vì `409 Conflict`. Hệ quả là sai lệch doanh thu báo cáo ngày và phá vỡ tính bất biến của vòng đời đơn. | Giữ nguyên bước kiểm tra `if (stay.getStatus() != StayStatus.BOOKED)` và ném `ApiException(HttpStatus.CONFLICT, "Only BOOKED stays can be cancelled")` trước khi cập nhật `stay.setStatus(StayStatus.CANCELLED)`. |
+| 2 | `StayService.java` — phương thức `rescheduleStay` (**dòng 27–30** trong `sample-agent.diff`): `long usedCapacity = stayRepository.countByCheckInDateAndStatus(newDate, StayStatus.BOOKED);`. | Cộng dồn số đơn `BOOKED` của cả chuồng `SMALL` và `LARGE` thay vì tách theo từng loại chuồng. Khi ngày `2026-12-26` đã đầy `4/4` chuồng `SMALL` nhưng `LARGE` vẫn trống `0/4`, đơn `LARGE` (#3 `Lucky`) bị từ chối oan với lỗi `409`; tương tự, một ngày có `2 SMALL + 2 LARGE` sẽ bị báo đầy cho cả hai loại. | Đếm sức chứa riêng theo loại chuồng của đơn đang đổi lịch: `stayRepository.countByCheckInDateAndKennelTypeAndStatus(newDate, stay.getKennelType(), StayStatus.BOOKED)`. |
+| 3 | `StayService.java` — phương thức `rescheduleStay` (**dòng 32–35** trong `sample-agent.diff`): `long daysBefore = ChronoUnit.DAYS.between(stay.getCheckInDate(), newDate);` *(đồng thời bỏ qua kiểm tra `daysBefore < 0`)*. | Tính sai bản chất số ngày báo trước vì đo khoảng cách giữa ngày cũ và ngày mới thay vì từ `TODAY` (`PAWCARE_TODAY`) đến ngày nhận chuồng cũ. Cụ thể: đơn #3 `Lucky` (check-in đúng `2026-12-20` = `TODAY`, phải chịu phí **30% = 150.000đ**) khi dời sang `2026-12-25` bị tính `daysBefore = 5` → **0đ (thất thoát doanh thu)**; ngược lại đơn #1 `Milo` (`2026-12-25`, cách `TODAY` 5 ngày, lẽ ra **0đ**) dời sang `2026-12-26` bị tính `daysBefore = 1` → **thu oan phí 15% = 60.000đ**. Ngoài ra, đơn quá hạn (`checkInDate < TODAY`) cũng không bị chặn `409`. *(Ghi chú thêm: dòng 17–37 thiếu kiểm tra `newDate < TODAY` và `newDate.equals(oldDate)` → `400`; dòng 40–41 không ghi lịch sử vào `reschedule_logs` mà trả cứng `List.of()`.)* | Lấy mốc ngày hệ thống qua `LocalDate today = systemDateProvider.getToday();` và tính `long daysBefore = ChronoUnit.DAYS.between(today, stay.getCheckInDate());`. Chặn `409 Conflict` nếu `daysBefore < 0`; bổ sung validate `newDate.isBefore(today)` và `newDate.equals(oldDate)` → `400`; tính phí đúng biểu mức theo `daysBefore` (`0` → 30%, `1–2` → 15%, `>= 3` → 0%); bọc trong `@Transactional`, lưu bản ghi `RescheduleLog` vào MySQL và trả lịch sử thực từ `rescheduleLogRepository`. |
 
 ---
 

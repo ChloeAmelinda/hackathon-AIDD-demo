@@ -1,40 +1,41 @@
-# PawCare Clinic — Project Conventions & AI Engineering Rules
+# PawCare Clinic — AI Engineering Guardrails & Repository Rules
 
-These rules are concrete, verifiable constraints for all human and AI contributors working on `pawcare-clinic` (Hackathon 01).
+This document defines mandatory, verifiable engineering rules for every human developer and AI agent contributing to `pawcare-clinic` (Hackathon 01).
 
-## 1. Security & Forbidden Files
-- **NEVER** open, read, print, log, or commit `pawcare-clinic/.env` or any real database password.
-- **NEVER** modify `sample-agent.diff` (used verbatim as the review artifact for Problem 4).
-- **NEVER** commit build or dependency directories (`backend/build/`, `backend/.gradle/`, `frontend/node_modules/`, `frontend/dist/`). Verify with `git status` before every commit.
-- All SQL/JPA queries MUST use parameterized bindings (Spring Data derived queries or `@Query` named parameters); string concatenation in SQL is forbidden.
+## 1. Security Boundaries & Protected Files
+- **NEVER** read, open, print, log, or commit `pawcare-clinic/.env` or expose real database credentials anywhere in code, logs, or docs.
+- **NEVER** edit or reformat `sample-agent.diff`; it is the immutable review baseline for Problem 4.
+- **NEVER** track generated artifacts or dependency folders (`backend/build/`, `backend/.gradle/`, `frontend/node_modules/`, `frontend/dist/`). Always inspect `git status` before staging commits.
+- Every database query MUST use parameterized bindings (Spring Data derived queries or `@Query` with named parameters). Raw SQL string concatenation is strictly prohibited.
 
-## 2. System Date & Determinism
-- Default system date is `TODAY = 2026-12-20`, read strictly from `pawcare.today` (`${PAWCARE_TODAY:2026-12-20}`).
-- Never call `LocalDate.now()` directly inside business logic; always read through `SystemDateProvider`.
-- Do not alter the default `2026-12-20` in `application.properties` or `database/init.sql`.
+## 2. Deterministic System Date
+- The clinic reference date is fixed at `TODAY = 2026-12-20`, configured exclusively through `pawcare.today` (`${PAWCARE_TODAY:2026-12-20}`).
+- Business services MUST obtain the current date via `SystemDateProvider` and MUST NOT invoke `LocalDate.now()` directly.
+- Keep the default date `2026-12-20` intact in `application.properties` and `database/init.sql`.
 
-## 3. Code & Naming Standards
-- All new files, classes, methods, variables, JSON fields, and MySQL columns MUST use clear, descriptive English names.
-- Backend package layout under `com.pawcare`:
-  - `entity/` — JPA entities (`Stay`, `RescheduleLog`, `KennelType`, `StayStatus`)
-  - `repository/` — Spring Data JPA repositories
-  - `dto/` — Request/Response DTOs (never expose JPA entities directly from controllers because `spring.jpa.open-in-view=false`)
-  - `service/` — Transactional business services (`StayService`, `ReportService`, `SystemDateProvider`)
-  - `controller/` — REST controllers (`HealthController`, `StayController`, `ReportController`)
+## 3. Code Structure, Naming & Dependencies
+- Use clear, consistent English identifiers across all source files, classes, methods, variables, JSON payloads, and MySQL columns.
+- Maintain the layered package layout under `com.pawcare`:
+  - `config/` — framework configuration (`CorsConfig`, `JacksonConfig`)
+  - `controller/` — REST endpoints (`HealthController`, `StayController`, `ReportController`)
+  - `dto/` — API request/response models (never return JPA entities directly from controllers because `spring.jpa.open-in-view=false`)
+  - `entity/` — JPA domain entities and enums (`Stay`, `RescheduleLog`, `KennelType`, `StayStatus`)
   - `exception/` — `ApiException` and `GlobalExceptionHandler`
-  - `util/` — `StrictDateParser`
-- Keep `backend/build.gradle` and `frontend/package.json` free of unnecessary third-party dependencies.
+  - `repository/` — Spring Data JPA repositories
+  - `service/` — business logic and clock abstraction (`StayService`, `ReportService`, `SystemDateProvider`)
+  - `util/` — shared helpers (`StrictDateParser`)
+- Do not add unnecessary third-party libraries to `backend/build.gradle` or `frontend/package.json`.
 
-## 4. Validation, Error Contract & Transactions
-- Every date string (`checkInDate`, `newDate`, `date`) MUST be parsed with `DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)` so invalid calendar dates like `2026-02-31` or `2026-02-29` return `400`.
-- Integer fields (`nights`) MUST reject decimal/non-integer values (`ACCEPT_FLOAT_AS_INT = false`) and enforce `1 <= nights <= 30`.
-- Every error response MUST return JSON `{ "error": "<clear message>" }` with exact HTTP status codes:
-  - `400 Bad Request`: invalid format, blank required field, invalid enum/status, invalid/past date, duplicate reschedule date, invalid `loyaltyCode`, or `PAW10` used on `< 2` nights.
-  - `404 Not Found`: stay ID does not exist.
-  - `409 Conflict`: invalid state transition (`CANCELLED`/`COMPLETED`), capacity full (`>= 4` `BOOKED` stays of the same `kennelType` on target `checkInDate`), reschedule limit (`>= 2`), or overdue check-in (`daysBefore < 0`).
-- All state-changing service methods MUST run inside `@Transactional` and acquire row locks (`PESSIMISTIC_WRITE`) where appropriate.
+## 4. Validation, Error Contract & Concurrency
+- Parse all date inputs (`checkInDate`, `newDate`, `date`) with `DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT)` so nonexistent dates (`2026-02-31`, `2026-02-29`) fail with `400 Bad Request`.
+- Disable float-to-integer coercion (`ACCEPT_FLOAT_AS_INT = false`) and validate `nights` as an integer within `1..30`.
+- Return every API error as `{ "error": "<descriptive message>" }` using exact HTTP status semantics:
+  - `400 Bad Request` — malformed payload/type, blank required field, invalid enum/status, invalid or past date, rescheduling to the same date, invalid `loyaltyCode`, or applying `PAW10` to stays with `< 2` nights.
+  - `404 Not Found` — target stay ID does not exist.
+  - `409 Conflict` — illegal status transition (`CANCELLED` / `COMPLETED`), kennel capacity full (`>= 4` `BOOKED` stays for the same `kennelType` on target `checkInDate`), reschedule quota exceeded (`>= 2`), or overdue stay (`daysBefore < 0`).
+- Execute all state-mutating service operations inside `@Transactional` and acquire `PESSIMISTIC_WRITE` locks where concurrent capacity or status updates can race.
 
 ## 5. Verification & Git Discipline
-- Never claim a feature works without executing real commands (Gradle tests, live API requests against MySQL 8, `npm run build` in `frontend/`, and UI verification).
-- Every recorded evidence block in `submission.md` MUST match real runtime output on the submitted code.
-- Maintain clean Git history: 1 unmodified baseline commit followed by >= 3 focused milestone commits. Verify `git diff --stat` and `git status` before finishing.
+- Only report features as complete after running real checks (Gradle test suite, live API calls backed by MySQL 8, `npm run build` in `frontend/`, and interactive UI verification).
+- Every evidence snippet recorded in `submission.md` MUST reflect actual runtime output produced by the submitted codebase.
+- Keep Git history clean with 1 untouched baseline commit followed by focused milestone commits, verified via `git status` and `git diff --stat`.
